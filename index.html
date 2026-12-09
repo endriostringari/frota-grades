@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventário &amp; Tratorização de Grades Agrícolas</title>
+  <style>
+    :root {
+      --bg: #f4f6f4;
+      --surface: #ffffff;
+      --primary: #1b4332;
+      --primary-light: #2d6a4f;
+      --accent: #d97706;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --niv-bg: #dcfce7; --niv-txt: #166534;
+      --int-bg: #fef3c7; --int-txt: #92400e;
+      --pes-bg: #fee2e2; --pes-txt: #991b1b;
+      --sup-bg: #f3e8ff; --sup-txt: #6b21a8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff;
+      padding: 24px 28px;
+      border-radius: 14px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; }
+    header p { font-size: 0.9rem; opacity: 0.9; margin-top: 4px; }
+
+    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+    .btn-light { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28); }
+    .btn-light:hover { background: rgba(255,255,255,0.26); }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-accent:hover { filter: brightness(1.06); }
+
+    /* KPI Cards */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      padding: 16px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .kpi-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+    .kpi-value { font-size: 1.55rem; font-weight: 800; color: var(--primary); margin: 4px 0; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); }
+
+    /* Filters */
+    .toolbar {
+      background: var(--surface);
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+    @media (max-width: 820px) {
+      .toolbar { grid-template-columns: 1fr; }
+    }
+    input[type="text"], select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input[type="text"]:focus, select:focus { outline: 2px solid var(--primary-light); border-color: transparent; }
+
+    /* Table */
+    .table-wrap {
+      background: var(--surface);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 980px; }
+    thead { background: #f8fafc; border-bottom: 2px solid var(--border); }
+    th {
+      text-align: left;
+      padding: 12px 14px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    td { padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 0.9rem; vertical-align: middle; }
+    tr:hover { background: #f9fafb; }
+
+    .pat-code { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--primary); font-size: 0.95rem; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .b-niv { background: var(--niv-bg); color: var(--niv-txt); }
+    .b-int { background: var(--int-bg); color: var(--int-txt); }
+    .b-pes { background: var(--pes-bg); color: var(--pes-txt); }
+    .b-sup { background: var(--sup-bg); color: var(--sup-txt); }
+
+    .photo-cell { display: flex; align-items: center; gap: 10px; }
+    .thumb {
+      width: 68px;
+      height: 48px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid #d1d5db;
+      background: #f3f4f6;
+      cursor: pointer;
+    }
+    .photo-actions { display: flex; flex-direction: column; gap: 4px; }
+    .btn-mini {
+      font-size: 0.72rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 600;
+      text-align: center;
+    }
+    .btn-mini:hover { background: #f3f4f6; }
+    .btn-mini.has-custom { border-color: #16a34a; color: #15803d; background: #f0fdf4; }
+
+    .cat-link {
+      color: var(--primary-light);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.82rem;
+    }
+    .cat-link:hover { text-decoration: underline; }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.72);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 720px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    .modal-box img { width: 100%; max-height: 440px; object-fit: contain; border-radius: 8px; background: #f8fafc; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--muted); }
+
+    footer {
+      margin-top: 18px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Frota de Grades Agrícolas — Preparo de Solo</h1>
+      <p>Controle patrimonial, classificação operacional, demanda de potência e registro fotográfico</p>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-light" onclick="exportBackup()">Exportar Backup (.json)</button>
+      <label class="btn btn-light" style="cursor:pointer;">
+        Importar Backup
+        <input type="file" accept=".json" style="display:none" onchange="importBackup(event)" />
+      </label>
+      <button class="btn btn-accent" onclick="resetPhotos()">Restaurar Fotos Padrão</button>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpiSection"></section>
+
+  <section class="toolbar">
+    <input type="text" id="searchInput" placeholder="Buscar por patrimônio, modelo, fabricante ou disco (ex: 55490, Piccin, 30x32)..." oninput="renderTable()" />
+    <select id="catFilter" onchange="renderTable()">
+      <option value="">Todas as Categorias</option>
+      <option value="Niveladora">Niveladora / Destorroadora (11)</option>
+      <option value="Intermediária">Intermediária (6)</option>
+      <option value="Pesada">Pesada / Arrasto (8)</option>
+      <option value="Super Pesada">Super Pesada (2)</option>
+    </select>
+    <select id="brandFilter" onchange="renderTable()">
+      <option value="">Todos os Fabricantes</option>
+      <option value="Civemasa">Civemasa</option>
+      <option value="Piccin">Piccin</option>
+      <option value="Santa Izabel">Santa Izabel</option>
+      <option value="A confirmar">A confirmar</option>
+    </select>
+    <div id="countLabel" style="font-size:0.85rem;font-weight:700;color:var(--primary);white-space:nowrap;">27 itens</div>
+  </section>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Patrimônio</th>
+          <th>Foto / Registro</th>
+          <th>Categoria</th>
+          <th>Descrição / Modelo</th>
+          <th>Fabricante</th>
+          <th>Discos</th>
+          <th>Tratorização Est.</th>
+          <th>Catálogo</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    <span>💡 Clique em <strong>"+ Foto / Câmera"</strong> em qualquer linha para tirar foto pelo celular ou enviar imagem do equipamento (salvo localmente no navegador; use <em>Exportar Backup</em> para transferir entre dispositivos).</span>
+    <span>Total: 27 patrimônios</span>
+  </footer>
+</div>
+
+<!-- Modal Preview -->
+<div class="modal" id="imgModal" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="modalTitle">Visualização do Equipamento</strong>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <img id="modalImg" src="" alt="Foto da Grade" />
+    <p id="modalCaption" style="font-size:0.82rem;color:var(--muted);margin-top:10px;"></p>
+  </div>
+</div>
+
+<script>
+  // Ilustrações SVG embutidas por categoria para garantir carregamento offline/online sem links quebrados
+  function makeSvgThumb(label, color, sub) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="210" viewBox="0 0 320 210">
+      <rect width="320" height="210" fill="${color}" rx="12"/>
+      <g stroke="#ffffff" stroke-width="4" fill="none" opacity="0.88">
+        <line x1="45" y1="125" x2="275" y2="125"/>
+        <circle cx="75" cy="130" r="24"/><circle cx="115" cy="130" r="24"/>
+        <circle cx="155" cy="130" r="24"/><circle cx="195" cy="130" r="24"/>
+        <circle cx="235" cy="130" r="24"/>
+        <path d="M90 105 L160 85 L245 105"/>
+      </g>
+      <text x="160" y="42" fill="#ffffff" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="middle">${label}</text>
+      <text x="160" y="182" fill="#ffffff" font-family="sans-serif" font-size="13" opacity="0.9" text-anchor="middle">${sub}</text>
+    </svg>`;
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  }
+
+  const defaultThumbs = {
+    "Niveladora": makeSvgThumb("NIVELADORA / DESTORROADORA", "#2d6a4f", "Exemplo ilustrativo • Discos 22\""),
+    "Intermediária": makeSvgThumb("ARADORA INTERMEDIÁRIA", "#b45309", "Exemplo ilustrativo • Discos 28\""),
+    "Pesada": makeSvgThumb("ARADORA PESADA", "#991b1b", "Exemplo ilustrativo • Discos 32\"–34\""),
+    "Super Pesada": makeSvgThumb("SUPER PESADA 44\"", "#581c87", "Exemplo ilustrativo • Discos 44\"")
+  };
+
+  const inventory = [
+    { pat: "55490", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
+    { pat: "53882", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
+    { pat: "59180", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
+    { pat: "59192", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
+    { pat: "5092", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
+    { pat: "65562", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
+    { pat: "65564", desc: "Niveladora GANFPR (Corrigida de Interm.)", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
+    { pat: "43004", desc: "Niveladora GHNSI", discos: "56×22\"", fab: "Santa Izabel", cat: "Niveladora", pot: "130–145 cv", url: "https://www.santaizabel.ind.br/home/grades" },
+    { pat: "43005", desc: "Niveladora GHNSI", discos: "60×22\"", fab: "Santa Izabel", cat: "Niveladora", pot: "140–155 cv", url: "https://www.santaizabel.ind.br/home/grades" },
+    { pat: "63220", desc: "Destorroadora GNCF", discos: "52×22\"", fab: "Civemasa", cat: "Niveladora", pot: "140–160 cv", url: "https://civemasa.com.br/produto/detalhe/grade-destorroadora-com-pneus-controle-remoto/pt-BR" },
+    { pat: "63221", desc: "Destorroadora GNCF", discos: "52×22\"", fab: "Civemasa", cat: "Niveladora", pot: "140–160 cv", url: "https://civemasa.com.br/produto/detalhe/grade-destorroadora-com-pneus-controle-remoto/pt-BR" },
+    { pat: "64122", desc: "Destorroadora GDFH", discos: "56×22\"", fab: "Civemasa", cat: "Niveladora", pot: "160–180 cv", url: "https://civemasa.com.br/produto/detalhe/grade-destorroadora-flutuante-hidraulica/pt-BR" },
+    { pat: "25168", desc: "Intermediária GVCF", discos: "28×28\"", fab: "Civemasa", cat: "Intermediária", pot: "120–140 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
+    { pat: "29517", desc: "Intermediária GVCF", discos: "26×28\"", fab: "Civemasa", cat: "Intermediária", pot: "110–130 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
+    { pat: "65603", desc: "Intermediária", discos: "40×28\"", fab: "A confirmar", cat: "Intermediária", pot: "180–210 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
+    { pat: "43002", desc: "Intermediária GHISI", discos: "44×28\"", fab: "Santa Izabel", cat: "Intermediária", pot: "200–220 cv", url: "https://www.santaizabel.ind.br/home/grades" },
+    { pat: "531124", desc: "Intermediária", discos: "44×28\"", fab: "Santa Izabel", cat: "Intermediária", pot: "200–220 cv", url: "https://www.santaizabel.ind.br/home/grades" },
+    { pat: "531125", desc: "Intermediária", discos: "44×28\"", fab: "Santa Izabel", cat: "Intermediária", pot: "200–220 cv", url: "https://www.santaizabel.ind.br/home/grades" },
+    { pat: "29532", desc: "Pesada GVMF", discos: "16×32\"", fab: "Civemasa", cat: "Pesada", pot: "180–210 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GVMF_rev02_0822.pdf" },
+    { pat: "63218", desc: "Pesada GVMF", discos: "20×34\"", fab: "Civemasa", cat: "Pesada", pot: "230–250 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GVMF_rev02_0822.pdf" },
+    { pat: "63219", desc: "Pesada GVMF", discos: "20×34\"", fab: "Civemasa", cat: "Pesada", pot: "230–250 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GVMF_rev02_0822.pdf" },
+    { pat: "63217", desc: "Pesada GPCR", discos: "30×32\"", fab: "Civemasa", cat: "Pesada", pot: "310–340 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GPCR_rev01_0922.pdf" },
+    { pat: "63216", desc: "Pesada GPCR", discos: "30×32\"", fab: "Civemasa", cat: "Pesada", pot: "310–340 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GPCR_rev01_0922.pdf" },
+    { pat: "29510", desc: "Pesada de Arrasto", discos: "30×32\"", fab: "A confirmar", cat: "Pesada", pot: "300–340 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
+    { pat: "65563", desc: "Pesada Santa Izabel", discos: "22×34\"", fab: "Santa Izabel", cat: "Pesada", pot: "240–270 cv", url: "https://www.santaizabel.ind.br/home/grades" },
+    { pat: "530947.6", desc: "Super Pesada", discos: "12×44\"", fab: "Civemasa", cat: "Super Pesada", pot: "250–320 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
+    { pat: "530949.2", desc: "Super Pesada", discos: "12×44\"", fab: "Civemasa", cat: "Super Pesada", pot: "250–320 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" }
+  ];
+
+  const STORAGE_KEY = "grades_fotos_v1";
+  let savedPhotos = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+
+  function badgeClass(cat) {
+    if (cat === "Niveladora") return "b-niv";
+    if (cat === "Intermediária") return "b-int";
+    if (cat === "Pesada") return "b-pes";
+    return "b-sup";
+  }
+
+  function renderKPIs() {
+    const counts = { "Niveladora": 0, "Intermediária": 0, "Pesada": 0, "Super Pesada": 0 };
+    inventory.forEach(i => counts[i.cat]++);
+    const kpiData = [
+      { title: "Niveladoras / Destorr.", val: counts["Niveladora"], sub: "Discos 22\" • Tratores 120–180 cv" },
+      { title: "Aradoras Intermediárias", val: counts["Intermediária"], sub: "Discos 28\" • Tratores 110–220 cv" },
+      { title: "Aradoras Pesadas", val: counts["Pesada"], sub: "Discos 32\"–34\" • Tratores 180–340 cv" },
+      { title: "Super Pesadas (44\")", val: counts["Super Pesada"], sub: "Civemasa 12×44\" • 250–320+ cv" }
+    ];
+    document.getElementById("kpiSection").innerHTML = kpiData.map(k => `
+      <div class="kpi-card">
+        <div class="kpi-title">${k.title}</div>
+        <div class="kpi-value">${k.val} <span style="font-size:0.9rem;font-weight:500;color:var(--muted)">un.</span></div>
+        <div class="kpi-sub">${k.sub}</div>
+      </div>
+    `).join("");
+  }
+
+  function renderTable() {
+    const q = document.getElementById("searchInput").value.toLowerCase().trim();
+    const catF = document.getElementById("catFilter").value;
+    const brandF = document.getElementById("brandFilter").value;
+
+    const filtered = inventory.filter(item => {
+      const matchQ = !q || [item.pat, item.desc, item.fab, item.discos, item.cat].some(v => v.toLowerCase().includes(q));
+      const matchCat = !catF || item.cat === catF;
+      const matchBrand = !brandF || item.fab === brandF;
+      return matchQ && matchCat && matchBrand;
+    });
+
+    document.getElementById("countLabel").textContent = `${filtered.length} de ${inventory.length} itens`;
+
+    document.getElementById("tableBody").innerHTML = filtered.map(item => {
+      const customImg = savedPhotos[item.pat];
+      const imgSrc = customImg || defaultThumbs[item.cat];
+      const isCustom = Boolean(customImg);
+      return `
+        <tr>
+          <td class="pat-code">${item.pat}</td>
+          <td>
+            <div class="photo-cell">
+              <img class="thumb" src="${imgSrc}" alt="${item.pat}" onclick="openModal('${item.pat}')" title="Clique para ampliar" />
+              <div class="photo-actions">
+                <label class="btn-mini ${isCustom ? 'has-custom' : ''}">
+                  ${isCustom ? '📷 Trocar Foto' : '+ Foto / Câmera'}
+                  <input type="file" accept="image/*" capture="environment" style="display:none" onchange="uploadPhoto(event, '${item.pat}')" />
+                </label>
+                ${isCustom ? `<button class="btn-mini" onclick="removePhoto('${item.pat}')">Remover</button>` : ''}
+              </div>
+            </div>
+          </td>
+          <td><span class="badge ${badgeClass(item.cat)}">${item.cat}</span></td>
+          <td><strong>${item.desc}</strong></td>
+          <td>${item.fab}</td>
+          <td><strong>${item.discos}</strong></td>
+          <td>${item.pot}</td>
+          <td><a class="cat-link" href="${item.url}" target="_blank" rel="noopener">Abrir Catálogo ↗</a></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  // Redimensiona e comprime a foto antes de salvar no localStorage (evita estourar memória)
+  function uploadPhoto(event, pat) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement("canvas");
+        const maxW = 800;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        savedPhotos[pat] = canvas.toDataURL("image/jpeg", 0.78);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPhotos));
+          renderTable();
+        } catch (err) {
+          alert("Limite de armazenamento do navegador atingido. Exporte o backup JSON e limpe fotos antigas.");
+        }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function removePhoto(pat) {
+    delete savedPhotos[pat];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPhotos));
+    renderTable();
+  }
+
+  function resetPhotos() {
+    if (!confirm("Remover todas as fotos tiradas e voltar às ilustrações padrão?")) return;
+    savedPhotos = {};
+    localStorage.removeItem(STORAGE_KEY);
+    renderTable();
+  }
+
+  function openModal(pat) {
+    const item = inventory.find(i => i.pat === pat);
+    const imgSrc = savedPhotos[pat] || defaultThumbs[item.cat];
+    document.getElementById("modalTitle").textContent = `Patrimônio ${item.pat} — ${item.desc}`;
+    document.getElementById("modalImg").src = imgSrc;
+    document.getElementById("modalCaption").textContent = `${item.fab} | Discos: ${item.discos} | Potência estimada: ${item.pot} ${savedPhotos[pat] ? '(Foto real registrada)' : '(Ilustração padrão da categoria)'}`;
+    document.getElementById("imgModal").classList.add("open");
+  }
+
+  function closeModal() {
+    document.getElementById("imgModal").classList.remove("open");
+  }
+
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify(savedPhotos, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "backup_fotos_grades.json";
+    a.click();
+  }
+
+  function importBackup(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const data = JSON.parse(e.target.result);
+        savedPhotos = { ...savedPhotos, ...data };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPhotos));
+        renderTable();
+        alert("Fotos importadas com sucesso!");
+      } catch {
+        alert("Arquivo JSON inválido.");
+      }
+    };
+    reader.readAsDataURL ? reader.readAsText(file) : null;
+  }
+
+  renderKPIs();
+  renderTable();
+</script>
+</body>
+</html>

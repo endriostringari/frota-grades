@@ -460,8 +460,8 @@
               <img class="thumb" src="${imgSrc}" alt="${item.pat}" onclick="openModal('${item.pat}')" title="Clique para ampliar" />
               <div class="photo-actions">
                 <label class="btn-mini ${isCustom ? 'has-custom' : ''}">
-                  ${isCustom ? '📷 Trocar Foto' : '+ Foto / Câmera'}
-                  <input type="file" accept="image/*" capture="environment" style="display:none" onchange="uploadPhoto(event, '${item.pat}')" />
+                  ${isCustom ? '📷 Trocar Foto' : '+ Foto / Galeria'}
+                  <input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(event, '${item.pat}')" />
                 </label>
                 ${isCustom ? `<button class="btn-mini" onclick="removePhoto('${item.pat}')">Remover</button>` : ''}
               </div>
@@ -515,11 +515,11 @@
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
-  }
-
+  // Redimensiona e comprime a foto antes de salvar no localStorage (evita estourar memória)
   function uploadPhoto(event, pat) {
     const file = event.target.files[0];
     if (!file) return;
+    event.target.value = "";
     const reader = new FileReader();
     reader.onload = function(e) {
       const img = new Image();

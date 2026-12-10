@@ -515,6 +515,8 @@
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  }
+
   // Redimensiona e comprime a foto antes de salvar no localStorage (evita estourar memória)
   function uploadPhoto(event, pat) {
     const file = event.target.files[0];

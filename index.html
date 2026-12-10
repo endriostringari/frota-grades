@@ -82,7 +82,6 @@
     .btn-primary { background: var(--primary-light); color: #fff; }
     .btn-outline { background: #fff; color: var(--text); border: 1px solid #d1d5db; }
 
-    /* KPI Cards */
     .kpis {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -100,7 +99,6 @@
     .kpi-value { font-size: 1.55rem; font-weight: 800; color: var(--primary); margin: 4px 0; }
     .kpi-sub { font-size: 0.8rem; color: var(--muted); }
 
-    /* Filters */
     .toolbar {
       background: var(--surface);
       padding: 14px 18px;
@@ -126,7 +124,6 @@
     }
     input:focus, select:focus { outline: 2px solid var(--primary-light); border-color: transparent; }
 
-    /* Table */
     .table-wrap {
       background: var(--surface);
       border-radius: 12px;
@@ -205,7 +202,6 @@
     }
     .cat-link:hover { text-decoration: underline; }
 
-    /* Modal */
     .modal {
       display: none;
       position: fixed;
@@ -327,7 +323,6 @@
   </footer>
 </div>
 
-<!-- Modal Preview Foto -->
 <div class="modal" id="imgModal" onclick="if(event.target===this) closeModal()">
   <div class="modal-box">
     <div class="modal-head">
@@ -339,7 +334,6 @@
   </div>
 </div>
 
-<!-- Modal Localização -->
 <div class="modal" id="locModal" onclick="if(event.target===this) closeLocModal()">
   <div class="modal-box">
     <div class="modal-head">
@@ -902,7 +896,7 @@
       activeAppId = typeof __app_id !== "undefined" && __app_id ? __app_id : "inventario-grades-agricolas";
       const hasEnvConfig = typeof __firebase_config !== "undefined" && __firebase_config;
       const fallbackConfig = {
-        apiKey: "AIzaSyBX-sv4bclbB90fne-SVEpUn40fwu6SHDw",
+        apiKey: "AIzaSyBX-sv4bclbB9Ofne-SVEpUn40fwu6SHDw",
         authDomain: "inventario-grades.firebaseapp.com",
         projectId: "inventario-grades",
         storageBucket: "inventario-grades.firebasestorage.app",
@@ -911,7 +905,7 @@
       };
       const firebaseConfig = hasEnvConfig ? JSON.parse(__firebase_config) : fallbackConfig;
 
-      if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+      if (!firebaseConfig || !firebaseConfig.apiKey) {
         updateSyncBadge(false, "Modo local (configure o Firebase para sincronizar)");
         return;
       }
@@ -921,67 +915,49 @@
       db = getFirestore(app);
 
       if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-        await signInWithCustomToken(auth, __initial_auth_token);
+        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+        currentUser = cred.user;
       } else {
-        await signInAnonymously(auth);
-      }
-
-      currentUser = auth.currentUser;
-      if (!currentUser) {
-        updateSyncBadge(false, "Sem autenticação na nuvem");
-        return;
+        const cred = await signInAnonymously(auth);
+        currentUser = cred.user;
       }
 
       updateSyncBadge(true, "Sincronizado para todos");
 
       const locsCol = collection(db, "artifacts", activeAppId, "public", "data", "locations");
-      const photosCol = collection(db, "artifacts", activeAppId, "public", "data", "photos");
-
       if (unsubLocs) unsubLocs();
+      unsubLocs = onSnapshot(locsCol, snapshot => {
+        const nextLocs = {};
+        snapshot.forEach(d => {
+          const val = d.data()?.value;
+          if (val) nextLocs[d.id] = val;
+        });
+        savedLocations = nextLocs;
+        try { localStorage.setItem(LOC_STORAGE_KEY, JSON.stringify(savedLocations)); } catch (e) {}
+        renderTable();
+      }, err => {
+        console.error("Erro ao escutar localizações:", err);
+        updateSyncBadge(false, "Erro de leitura (" + (err?.code || "Firestore") + ")");
+      });
+
+      const photosCol = collection(db, "artifacts", activeAppId, "public", "data", "photos");
       if (unsubPhotos) unsubPhotos();
-
-      unsubLocs = onSnapshot(
-        locsCol,
-        snap => {
-          const nextLocs = {};
-          snap.forEach(docSnap => {
-            const data = docSnap.data();
-            if (data && typeof data.value === "string" && data.value.trim()) {
-              nextLocs[docSnap.id] = data.value.trim();
-            }
-          });
-          savedLocations = nextLocs;
-          renderKPIs();
-          renderTable();
-        },
-        err => {
-          console.error("Erro ao escutar localizações:", err);
-          updateSyncBadge(false, "Erro na sincronização de locais");
-        }
-      );
-
-      unsubPhotos = onSnapshot(
-        photosCol,
-        snap => {
-          const nextPhotos = {};
-          snap.forEach(docSnap => {
-            const data = docSnap.data();
-            if (data && typeof data.dataUrl === "string" && data.dataUrl.startsWith("data:image/")) {
-              nextPhotos[docSnap.id] = data.dataUrl;
-            }
-          });
-          savedPhotos = nextPhotos;
-          renderTable();
-        },
-        err => {
-          console.error("Erro ao escutar fotos:", err);
-          updateSyncBadge(false, "Erro na sincronização de fotos");
-        }
-      );
+      unsubPhotos = onSnapshot(photosCol, snapshot => {
+        const nextPhotos = {};
+        snapshot.forEach(d => {
+          const dataUrl = d.data()?.dataUrl;
+          if (dataUrl) nextPhotos[d.id] = dataUrl;
+        });
+        savedPhotos = nextPhotos;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPhotos)); } catch (e) {}
+        renderTable();
+      }, err => {
+        console.error("Erro ao escutar fotos:", err);
+      });
     } catch (err) {
-      console.error("Falha ao inicializar nuvem:", err);
-      const reason = err && err.code ? err.code : (window.location.protocol === "file:" ? "abra pelo link https:// do GitHub" : "sem conexão");
-      updateSyncBadge(false, `Modo local (${reason})`);
+      console.error("Falha na sincronização:", err);
+      const motivo = err?.code || err?.message || "sem conexão com nuvem";
+      updateSyncBadge(false, `Modo local (${motivo})`);
     }
   }
 

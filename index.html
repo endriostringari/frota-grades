@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Inventário &amp; Tratorização de Grades Agrícolas</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root {
       --bg: #f4f6f4;
@@ -155,6 +156,7 @@
       cursor: pointer;
     }
     .photo-actions { display: flex; flex-direction: column; gap: 4px; }
+    .photo-btns-row { display: flex; gap: 4px; }
     .btn-mini {
       font-size: 0.72rem;
       padding: 4px 8px;
@@ -166,6 +168,7 @@
       font-weight: 600;
       text-align: center;
       text-decoration: none;
+      white-space: nowrap;
     }
     .btn-mini:hover { background: #f3f4f6; }
     .btn-mini.has-custom { border-color: #16a34a; color: #15803d; background: #f0fdf4; }
@@ -209,6 +212,45 @@
     .modal-box img { width: 100%; max-height: 440px; object-fit: contain; border-radius: 8px; background: #f8fafc; }
     .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--muted); }
+
+    /* Seletor de mapa no modal */
+    #mapPicker {
+      width: 100%;
+      height: 300px;
+      border-radius: 10px;
+      border: 1px solid #d1d5db;
+      margin: 10px 0;
+      background: #e5e7eb;
+    }
+    .map-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .map-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn-save {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-save:hover {
+      background: var(--primary-light);
+    }
+    .btn-sec {
+      background: #f3f4f6;
+      color: var(--text);
+      border: 1px solid #d1d5db;
+    }
+    .btn-sec:hover {
+      background: #e5e7eb;
+    }
 
     /* Aviso discreto na tela sem usar alert() */
     .toast {
@@ -301,7 +343,7 @@
   </div>
 
   <footer>
-    <span>💡 Clique em <strong>"+ Foto / Câmera"</strong> para registrar a imagem e preencha <strong>Localização</strong> (endereço/talhão ou GPS) na última coluna.</span>
+    <span>💡 Use <strong>📷 Câmera</strong> ou <strong>🖼️ Galeria</strong> para fotos e na última coluna digite o local, capture o <strong>GPS</strong> ou clique em <strong>🗺️ Indicar</strong> no mapa.</span>
     <span>Total: 27 patrimônios</span>
   </footer>
 </div>
@@ -318,8 +360,42 @@
   </div>
 </div>
 
+<!-- Modal Indicar no Mapa -->
+<div class="modal" id="mapModal" onclick="if(event.target===this) closeMapModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="mapModalTitle">Indicar Localização no Mapa</strong>
+      <button class="close-btn" onclick="closeMapModal()">&times;</button>
+    </div>
+
+    <input type="text" id="mapAddressInput" placeholder="Nome do local, fazenda, talhão ou endereço..." />
+
+    <div class="map-grid">
+      <input type="text" id="mapLatInput" placeholder="Latitude (ex: -21.178000)" onchange="syncPickerFromInputs()" />
+      <input type="text" id="mapLngInput" placeholder="Longitude (ex: -51.552000)" onchange="syncPickerFromInputs()" />
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
+      <button type="button" class="btn btn-sec" onclick="useGpsInModal()">📍 Minha Posição (GPS)</button>
+      <a id="openGmapsDirect" class="btn btn-sec" href="https://www.google.com/maps" target="_blank" rel="noopener" style="text-decoration:none;">Abrir Google Maps ↗</a>
+      <span id="mapHint" style="font-size:0.78rem;color:var(--muted);">Toque/clique no mapa para marcar o pino exato.</span>
+    </div>
+
+    <div id="mapPicker"></div>
+
+    <div class="map-footer">
+      <button type="button" class="btn btn-sec" onclick="clearMapLocation()">Limpar Local</button>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-sec" onclick="closeMapModal()">Cancelar</button>
+        <button type="button" class="btn btn-save" onclick="confirmMapLocation()">Salvar Localização</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toastBox"></div>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
   // Gera ilustrações SVG embutidas sem depender de links externos
   function makeSvgThumb(label, color, sub) {
@@ -382,6 +458,9 @@
   let savedPhotos = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
   let savedLocations = JSON.parse(localStorage.getItem(LOC_STORAGE_KEY) || "{}");
   let toastTimer = null;
+  let activeMapPat = null;
+  let pickerMap = null;
+  let pickerMarker = null;
 
   function showToast(msg) {
     const box = document.getElementById("toastBox");
@@ -405,11 +484,20 @@
   function getMapsUrl(val) {
     const v = (val || "").trim();
     if (!v) return "";
-    const coordMatch = v.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    const coordMatch = v.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
     if (coordMatch) {
       return `https://www.google.com/maps?q=${coordMatch[1]},${coordMatch[2]}`;
     }
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v)}`;
+  }
+
+  function extractCoords(val) {
+    const m = (val || "").match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+    if (!m) return null;
+    const lat = parseFloat(m[1]);
+    const lng = parseFloat(m[2]);
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+    return { lat, lng };
   }
 
   function renderKPIs() {
@@ -460,7 +548,11 @@
               <img class="thumb" src="${imgSrc}" alt="${item.pat}" onclick="openModal('${item.pat}')" title="Clique para ampliar" />
               <div class="photo-actions">
                 <label class="btn-mini ${isCustom ? 'has-custom' : ''}">
-                  ${isCustom ? '📷 Trocar Foto' : '+ Foto / Galeria'}
+                  📷 Câmera
+                  <input type="file" accept="image/*" capture="environment" style="display:none" onchange="uploadPhoto(event, '${item.pat}')" />
+                </label>
+                <label class="btn-mini ${isCustom ? 'has-custom' : ''}">
+                  🖼️ Galeria
                   <input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(event, '${item.pat}')" />
                 </label>
                 ${isCustom ? `<button class="btn-mini" onclick="removePhoto('${item.pat}')">Remover</button>` : ''}
@@ -478,7 +570,8 @@
               <input type="text" class="loc-input" value="${escapeAttr(locVal)}" placeholder="Endereço, talhão ou GPS..." onchange="saveLocation('${item.pat}', this.value)" />
               <div class="loc-row">
                 <button type="button" class="btn-mini" onclick="captureGPS('${item.pat}')" title="Usar GPS do celular">📍 GPS</button>
-                ${mapsLink ? `<a class="btn-mini" href="${mapsLink}" target="_blank" rel="noopener">Mapa ↗</a>` : ''}
+                <button type="button" class="btn-mini" onclick="openMapModal('${item.pat}')" title="Indicar ponto no mapa">🗺️ Indicar</button>
+                ${mapsLink ? `<a class="btn-mini" href="${mapsLink}" target="_blank" rel="noopener">Google Maps ↗</a>` : ''}
               </div>
             </div>
           </td>
@@ -515,6 +608,170 @@
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  }
+
+  // Abre o seletor visual de mapa para indicar o ponto exato
+  function openMapModal(pat) {
+    activeMapPat = pat;
+    const item = inventory.find(i => i.pat === pat);
+    const raw = savedLocations[pat] || "";
+    const coords = extractCoords(raw);
+    const labelOnly = coords ? raw.replace(coords.lat + "," + coords.lng, "").replace(/\s*\(\s*\)\s*/, "").trim() : raw;
+
+    document.getElementById("mapModalTitle").textContent = `Indicar Local — Patrimônio ${pat} (${item.desc})`;
+    document.getElementById("mapAddressInput").value = labelOnly;
+    document.getElementById("mapLatInput").value = coords ? coords.lat : "";
+    document.getElementById("mapLngInput").value = coords ? coords.lng : "";
+    updateDirectGoogleMapsLink();
+
+    document.getElementById("mapModal").classList.add("open");
+    setTimeout(() => initPickerMap(coords ? coords.lat : -21.045, coords ? coords.lng : -51.495, Boolean(coords)), 60);
+  }
+
+  function closeMapModal() {
+    document.getElementById("mapModal").classList.remove("open");
+    activeMapPat = null;
+  }
+
+  function initPickerMap(lat, lng, hasPoint) {
+    const container = document.getElementById("mapPicker");
+    if (!window.L) {
+      container.innerHTML = "<p style='padding:14px;font-size:0.84rem;color:#4b5563;'>Mapa interativo indisponível offline. Use o botão <strong>Abrir Google Maps ↗</strong> acima para copiar as coordenadas e cole aqui.</p>";
+      return;
+    }
+
+    const zoom = hasPoint ? 16 : 12;
+    if (!pickerMap) {
+      pickerMap = L.map("mapPicker").setView([lat, lng], zoom);
+
+      // Camada de Satélite (ideal para visualizar talhões e carreadores, e funciona via file:// e https://)
+      const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri"
+      });
+
+      // Camada de Mapa / Estradas (alternativa leve sem bloqueio de Referer)
+      const mapaRuas = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap &copy; CARTO"
+      });
+
+      satelite.addTo(pickerMap);
+      L.control.layers({ "Satélite (Talhões)": satelite, "Mapa / Estradas": mapaRuas }).addTo(pickerMap);
+
+      pickerMap.on("click", function(e) {
+        const cLat = Number(e.latlng.lat.toFixed(6));
+        const cLng = Number(e.latlng.lng.toFixed(6));
+        document.getElementById("mapLatInput").value = cLat;
+        document.getElementById("mapLngInput").value = cLng;
+        placePickerMarker(cLat, cLng);
+        updateDirectGoogleMapsLink();
+        document.getElementById("mapHint").textContent = `Ponto selecionado: ${cLat}, ${cLng}`;
+      });
+    } else {
+      pickerMap.invalidateSize();
+      pickerMap.setView([lat, lng], zoom);
+    }
+
+    if (hasPoint) {
+      placePickerMarker(lat, lng);
+    } else if (pickerMarker) {
+      pickerMap.removeLayer(pickerMarker);
+      pickerMarker = null;
+    }
+  }
+
+  function placePickerMarker(lat, lng) {
+    if (!pickerMap || !window.L) return;
+    if (pickerMarker) {
+      pickerMarker.setLatLng([lat, lng]);
+    } else {
+      pickerMarker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
+      pickerMarker.on("dragend", function() {
+        const p = pickerMarker.getLatLng();
+        const cLat = Number(p.lat.toFixed(6));
+        const cLng = Number(p.lng.toFixed(6));
+        document.getElementById("mapLatInput").value = cLat;
+        document.getElementById("mapLngInput").value = cLng;
+        updateDirectGoogleMapsLink();
+        document.getElementById("mapHint").textContent = `Pino ajustado: ${cLat}, ${cLng}`;
+      });
+    }
+    pickerMap.panTo([lat, lng]);
+  }
+
+  function syncPickerFromInputs() {
+    const lat = parseFloat(document.getElementById("mapLatInput").value);
+    const lng = parseFloat(document.getElementById("mapLngInput").value);
+    updateDirectGoogleMapsLink();
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+      initPickerMap(lat, lng, true);
+    }
+  }
+
+  function updateDirectGoogleMapsLink() {
+    const lat = parseFloat(document.getElementById("mapLatInput").value);
+    const lng = parseFloat(document.getElementById("mapLngInput").value);
+    const addr = document.getElementById("mapAddressInput").value.trim();
+    const link = document.getElementById("openGmapsDirect");
+    if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+      link.href = `https://www.google.com/maps?q=${lat},${lng}`;
+    } else if (addr) {
+      link.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
+    } else {
+      link.href = "https://www.google.com/maps";
+    }
+  }
+
+  function useGpsInModal() {
+    if (!navigator.geolocation) {
+      showToast("GPS não disponível neste dispositivo.");
+      return;
+    }
+    document.getElementById("mapHint").textContent = "Buscando sinal GPS...";
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        document.getElementById("mapLatInput").value = lat;
+        document.getElementById("mapLngInput").value = lng;
+        initPickerMap(lat, lng, true);
+        updateDirectGoogleMapsLink();
+        document.getElementById("mapHint").textContent = `GPS localizado: ${lat}, ${lng}`;
+      },
+      err => {
+        document.getElementById("mapHint").textContent = "Falha no GPS: " + err.message;
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  function confirmMapLocation() {
+    if (!activeMapPat) return;
+    const addr = document.getElementById("mapAddressInput").value.trim();
+    const lat = parseFloat(document.getElementById("mapLatInput").value);
+    const lng = parseFloat(document.getElementById("mapLngInput").value);
+    const hasCoords = !Number.isNaN(lat) && !Number.isNaN(lng);
+
+    let finalValue = "";
+    if (addr && hasCoords) {
+      finalValue = `${addr} (${lat.toFixed(6)}, ${lng.toFixed(6)})`;
+    } else if (hasCoords) {
+      finalValue = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    } else if (addr) {
+      finalValue = addr;
+    }
+
+    saveLocation(activeMapPat, finalValue);
+    showToast(`Localização salva para o patrimônio ${activeMapPat}`);
+    closeMapModal();
+  }
+
+  function clearMapLocation() {
+    if (!activeMapPat) return;
+    saveLocation(activeMapPat, "");
+    showToast(`Localização removida do patrimônio ${activeMapPat}`);
+    closeMapModal();
   }
 
   // Redimensiona e comprime a foto antes de salvar no localStorage (evita estourar memória)

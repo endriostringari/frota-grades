@@ -980,7 +980,8 @@
       );
     } catch (err) {
       console.error("Falha ao inicializar nuvem:", err);
-      updateSyncBadge(false, "Modo local (sem conexão com nuvem)");
+      const reason = err && err.code ? err.code : (window.location.protocol === "file:" ? "abra pelo link https:// do GitHub" : "sem conexão");
+      updateSyncBadge(false, `Modo local (${reason})`);
     }
   }
 

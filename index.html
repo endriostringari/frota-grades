@@ -597,6 +597,7 @@
 
   let currentModalPat = null;
   let editingOriginalPat = null;
+  let pendingDeletePat = null;
   let mapInstance = null;
   let mapMarker = null;
   let baseLayers = null;
@@ -902,10 +903,19 @@
 
   async function deleteCustomItem(pat) {
     const isBase = baseInventory.some(i => String(i.pat) === String(pat));
-    const msg = isBase
-      ? `Deseja restaurar os dados originais do patrimônio ${pat}?`
-      : `Deseja excluir o implemento patrimônio ${pat}?`;
-    if (!confirm(msg)) return;
+    if (pendingDeletePat !== String(pat)) {
+      pendingDeletePat = String(pat);
+      showToast(isBase
+        ? `Clique novamente em "Restaurar Padrão" (${pat}) para confirmar.`
+        : `Clique novamente em "Excluir Item" (${pat}) para confirmar.`
+      );
+      setTimeout(() => {
+        if (pendingDeletePat === String(pat)) pendingDeletePat = null;
+      }, 5000);
+      return;
+    }
+
+    pendingDeletePat = null;
     delete customItems[pat];
     try {
       localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
@@ -920,64 +930,6 @@
       }
     }
     showToast(isBase ? `Patrimônio ${pat} restaurado.` : `Implemento ${pat} removido.`);
-  }
-
-  function closeAddModal() {
-    document.getElementById("addModal").classList.remove("open");
-  }
-
-  async function saveNewItem(event) {
-    event.preventDefault();
-    const pat = (document.getElementById("newPat").value || "").trim();
-    const cat = document.getElementById("newCat").value;
-    const desc = (document.getElementById("newDesc").value || "").trim();
-    const fab = (document.getElementById("newFab").value || "").trim();
-    const discos = (document.getElementById("newDiscos").value || "").trim() || "—";
-    const pot = (document.getElementById("newPot").value || "").trim() || "A confirmar";
-    const url = (document.getElementById("newUrl").value || "").trim();
-
-    if (!pat || !desc || !fab) return;
-
-    const newItem = { pat, cat, desc, fab, discos, pot, url, updatedAt: Date.now() };
-    customItems[pat] = newItem;
-
-    try {
-      localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
-    } catch (e) {}
-
-    closeAddModal();
-    renderAll();
-
-    if (db && currentUser) {
-      try {
-        const ref = doc(db, "artifacts", activeAppId, "public", "data", "items", String(pat));
-        await setDoc(ref, { ...newItem, uid: currentUser.uid });
-        showToast(`Implemento ${pat} salvo e sincronizado.`);
-      } catch (err) {
-        console.error("Erro ao salvar implemento na nuvem:", err);
-        showToast("Salvo localmente; erro na nuvem (" + (err?.code || "Firestore") + ").");
-      }
-    } else {
-      showToast(`Implemento ${pat} adicionado.`);
-    }
-  }
-
-  async function deleteCustomItem(pat) {
-    if (!confirm(`Deseja excluir o implemento patrimônio ${pat}?`)) return;
-    delete customItems[pat];
-    try {
-      localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
-    } catch (e) {}
-    renderAll();
-    if (db && currentUser) {
-      try {
-        const ref = doc(db, "artifacts", activeAppId, "public", "data", "items", String(pat));
-        await deleteDoc(ref);
-      } catch (err) {
-        console.error("Erro ao excluir item na nuvem:", err);
-      }
-    }
-    showToast(`Implemento ${pat} removido.`);
   }
 
   async function persistLocationToCloud(pat, value) {

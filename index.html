@@ -207,6 +207,8 @@
     }
     .btn-mini:hover { background: #f3f4f6; }
     .btn-mini.has-custom { border-color: #16a34a; color: #15803d; background: #f0fdf4; }
+    .btn-mini.edit-btn { border-color: #bfdbfe; color: #1d4ed8; background: #eff6ff; }
+    .btn-mini.edit-btn:hover { background: #dbeafe; }
     .btn-mini.danger { border-color: #fecaca; color: #b91c1c; background: #fef2f2; }
     .btn-mini.danger:hover { background: #fee2e2; }
 
@@ -594,16 +596,19 @@
   let unsubItems = null;
 
   let currentModalPat = null;
+  let editingOriginalPat = null;
   let mapInstance = null;
   let mapMarker = null;
   let baseLayers = null;
 
   function getAllInventory() {
     const map = new Map();
-    baseInventory.forEach(item => map.set(String(item.pat), { ...item, isCustomItem: false }));
+    baseInventory.forEach(item => map.set(String(item.pat), { ...item, isBaseItem: true, isCustomItem: false }));
     Object.values(customItems).forEach(item => {
       if (item && item.pat) {
-        map.set(String(item.pat), { ...item, isCustomItem: true });
+        const key = String(item.pat);
+        const isBase = map.has(key);
+        map.set(key, { ...item, isBaseItem: isBase, isCustomItem: true });
       }
     });
     return Array.from(map.values());
@@ -755,7 +760,7 @@
         <tr>
           <td class="pat-code">
             <div>${escapeAttr(item.pat)}</div>
-            ${item.isCustomItem ? `<span class="pat-tag">Adicionado</span>` : ""}
+            ${item.isCustomItem ? `<span class="pat-tag">${item.isBaseItem ? "Editado" : "Adicionado"}</span>` : ""}
           </td>
           <td>
             <div class="photo-cell">
@@ -769,8 +774,9 @@
                   🖼️ Galeria
                   <input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(event, '${escapeAttr(item.pat)}')" />
                 </label>
+                <button type="button" class="btn-mini edit-btn" onclick="openEditModal('${escapeAttr(item.pat)}')">✏️ Editar</button>
                 ${isCustomImg ? `<button type="button" class="btn-mini" onclick="removePhoto('${escapeAttr(item.pat)}')">Remover Foto</button>` : ''}
-                ${item.isCustomItem ? `<button type="button" class="btn-mini danger" onclick="deleteCustomItem('${escapeAttr(item.pat)}')">Excluir Item</button>` : ''}
+                ${item.isCustomItem ? `<button type="button" class="btn-mini danger" onclick="deleteCustomItem('${escapeAttr(item.pat)}')">${item.isBaseItem ? "Restaurar Padrão" : "Excluir Item"}</button>` : ''}
               </div>
             </div>
           </td>
@@ -796,9 +802,124 @@
   }
 
   function openAddModal() {
+    editingOriginalPat = null;
+    document.getElementById("addModalTitle").textContent = "Cadastrar Novo Implemento";
     document.getElementById("addForm").reset();
+    document.getElementById("newPat").disabled = false;
     document.getElementById("addModal").classList.add("open");
     setTimeout(() => document.getElementById("newPat")?.focus(), 50);
+  }
+
+  function openEditModal(pat) {
+    const item = getAllInventory().find(i => String(i.pat) === String(pat));
+    if (!item) return;
+
+    editingOriginalPat = String(item.pat);
+    document.getElementById("addModalTitle").textContent = `Editar Implemento — Patrimônio ${item.pat}`;
+    document.getElementById("newPat").value = item.pat;
+    document.getElementById("newPat").disabled = Boolean(item.isBaseItem);
+    document.getElementById("newCat").value = item.cat;
+    document.getElementById("newDesc").value = item.desc;
+    document.getElementById("newFab").value = item.fab;
+    document.getElementById("newDiscos").value = item.discos === "—" ? "" : item.discos;
+    document.getElementById("newPot").value = item.pot === "A confirmar" ? "" : item.pot;
+    document.getElementById("newUrl").value = item.url || "";
+    document.getElementById("addModal").classList.add("open");
+    setTimeout(() => document.getElementById("newDesc")?.focus(), 50);
+  }
+
+  function closeAddModal() {
+    document.getElementById("addModal").classList.remove("open");
+    document.getElementById("newPat").disabled = false;
+    editingOriginalPat = null;
+  }
+
+  async function saveNewItem(event) {
+    event.preventDefault();
+    const pat = (document.getElementById("newPat").value || "").trim();
+    const cat = document.getElementById("newCat").value;
+    const desc = (document.getElementById("newDesc").value || "").trim();
+    const fab = (document.getElementById("newFab").value || "").trim();
+    const discos = (document.getElementById("newDiscos").value || "").trim() || "—";
+    const pot = (document.getElementById("newPot").value || "").trim() || "A confirmar";
+    const url = (document.getElementById("newUrl").value || "").trim();
+
+    if (!pat || !desc || !fab) return;
+
+    const prevPat = editingOriginalPat;
+    const isRename = prevPat && prevPat !== pat;
+
+    if (isRename) {
+      delete customItems[prevPat];
+      if (savedPhotos[prevPat]) {
+        savedPhotos[pat] = savedPhotos[prevPat];
+        delete savedPhotos[prevPat];
+      }
+      if (savedLocations[prevPat]) {
+        savedLocations[pat] = savedLocations[prevPat];
+        delete savedLocations[prevPat];
+      }
+    }
+
+    const updatedItem = { pat, cat, desc, fab, discos, pot, url, updatedAt: Date.now() };
+    customItems[pat] = updatedItem;
+
+    try {
+      localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
+      if (isRename) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPhotos));
+        localStorage.setItem(LOC_STORAGE_KEY, JSON.stringify(savedLocations));
+      }
+    } catch (e) {}
+
+    closeAddModal();
+    renderAll();
+
+    if (db && currentUser) {
+      try {
+        if (isRename) {
+          await deleteDoc(doc(db, "artifacts", activeAppId, "public", "data", "items", String(prevPat)));
+          if (savedPhotos[pat]) {
+            await persistPhotoToCloud(pat, savedPhotos[pat]);
+            await persistPhotoToCloud(prevPat, "");
+          }
+          if (savedLocations[pat]) {
+            await persistLocationToCloud(pat, savedLocations[pat]);
+            await persistLocationToCloud(prevPat, "");
+          }
+        }
+        const ref = doc(db, "artifacts", activeAppId, "public", "data", "items", String(pat));
+        await setDoc(ref, { ...updatedItem, uid: currentUser.uid });
+        showToast(prevPat ? `Implemento ${pat} atualizado e sincronizado.` : `Implemento ${pat} salvo e sincronizado.`);
+      } catch (err) {
+        console.error("Erro ao salvar implemento na nuvem:", err);
+        showToast("Salvo localmente; erro na nuvem (" + (err?.code || "Firestore") + ").");
+      }
+    } else {
+      showToast(prevPat ? `Implemento ${pat} atualizado.` : `Implemento ${pat} adicionado.`);
+    }
+  }
+
+  async function deleteCustomItem(pat) {
+    const isBase = baseInventory.some(i => String(i.pat) === String(pat));
+    const msg = isBase
+      ? `Deseja restaurar os dados originais do patrimônio ${pat}?`
+      : `Deseja excluir o implemento patrimônio ${pat}?`;
+    if (!confirm(msg)) return;
+    delete customItems[pat];
+    try {
+      localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
+    } catch (e) {}
+    renderAll();
+    if (db && currentUser) {
+      try {
+        const ref = doc(db, "artifacts", activeAppId, "public", "data", "items", String(pat));
+        await deleteDoc(ref);
+      } catch (err) {
+        console.error("Erro ao excluir item na nuvem:", err);
+      }
+    }
+    showToast(isBase ? `Patrimônio ${pat} restaurado.` : `Implemento ${pat} removido.`);
   }
 
   function closeAddModal() {
@@ -1155,6 +1276,7 @@
 
   window.renderTable = renderTable;
   window.openAddModal = openAddModal;
+  window.openEditModal = openEditModal;
   window.closeAddModal = closeAddModal;
   window.saveNewItem = saveNewItem;
   window.deleteCustomItem = deleteCustomItem;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Inventário &amp; Tratorização de Grades Agrícolas</title>
+  <title>Inventário &amp; Tratorização de Implementos Agrícolas</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     :root {
@@ -19,6 +19,10 @@
       --int-bg: #fef3c7; --int-txt: #92400e;
       --pes-bg: #fee2e2; --pes-txt: #991b1b;
       --sup-bg: #f3e8ff; --sup-txt: #6b21a8;
+      --sub-bg: #dbeafe; --sub-txt: #1e40af;
+      --ara-bg: #ffedd5; --ara-txt: #9a3412;
+      --ter-bg: #e0f2fe; --ter-txt: #075985;
+      --rol-bg: #ecfccb; --rol-txt: #3f6212;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -30,7 +34,7 @@
       padding: 20px;
     }
 
-    .container { max-width: 1400px; margin: 0 auto; }
+    .container { max-width: 1440px; margin: 0 auto; }
 
     header {
       background: linear-gradient(135deg, var(--primary), var(--primary-light));
@@ -80,7 +84,9 @@
     .btn-accent { background: var(--accent); color: #fff; }
     .btn-accent:hover { filter: brightness(1.06); }
     .btn-primary { background: var(--primary-light); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.06); }
     .btn-outline { background: #fff; color: var(--text); border: 1px solid #d1d5db; }
+    .btn-outline:hover { background: #f9fafb; }
 
     .kpis {
       display: grid;
@@ -131,7 +137,7 @@
       overflow-x: auto;
       box-shadow: 0 2px 6px rgba(0,0,0,0.04);
     }
-    table { width: 100%; border-collapse: collapse; min-width: 1120px; }
+    table { width: 100%; border-collapse: collapse; min-width: 1160px; }
     thead { background: #f8fafc; border-bottom: 2px solid var(--border); }
     th {
       text-align: left;
@@ -146,6 +152,18 @@
     tr:hover { background: #f9fafb; }
 
     .pat-code { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--primary); font-size: 0.95rem; }
+    .pat-tag {
+      display: inline-block;
+      margin-top: 3px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+    }
+
     .badge {
       display: inline-block;
       padding: 3px 9px;
@@ -158,6 +176,10 @@
     .b-int { background: var(--int-bg); color: var(--int-txt); }
     .b-pes { background: var(--pes-bg); color: var(--pes-txt); }
     .b-sup { background: var(--sup-bg); color: var(--sup-txt); }
+    .b-sub { background: var(--sub-bg); color: var(--sub-txt); }
+    .b-ara { background: var(--ara-bg); color: var(--ara-txt); }
+    .b-ter { background: var(--ter-bg); color: var(--ter-txt); }
+    .b-rol { background: var(--rol-bg); color: var(--rol-txt); }
 
     .photo-cell { display: flex; align-items: center; gap: 10px; }
     .thumb {
@@ -185,6 +207,8 @@
     }
     .btn-mini:hover { background: #f3f4f6; }
     .btn-mini.has-custom { border-color: #16a34a; color: #15803d; background: #f0fdf4; }
+    .btn-mini.danger { border-color: #fecaca; color: #b91c1c; background: #fef2f2; }
+    .btn-mini.danger:hover { background: #fee2e2; }
 
     .loc-box { display: flex; flex-direction: column; gap: 5px; min-width: 195px; }
     .loc-input {
@@ -224,12 +248,24 @@
       box-shadow: 0 20px 40px rgba(0,0,0,0.3);
     }
     .modal-box img { width: 100%; max-height: 440px; object-fit: contain; border-radius: 8px; background: #f8fafc; }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .close-btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--muted); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 0.8rem; font-weight: 700; color: var(--text); }
 
     #mapBox { width: 100%; height: 280px; border-radius: 8px; border: 1px solid #d1d5db; margin: 10px 0; }
     .coord-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-    .modal-actions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .modal-actions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 
     .toast {
       position: fixed;
@@ -264,11 +300,12 @@
 <div class="container">
   <header>
     <div>
-      <h1>Frota de Grades Agrícolas — Preparo de Solo</h1>
+      <h1>Frota de Implementos Agrícolas — Preparo de Solo</h1>
       <p>Controle patrimonial, classificação operacional, demanda de potência e registro fotográfico</p>
       <div id="syncStatus" class="sync-pill">⏳ Iniciando...</div>
     </div>
     <div class="header-actions">
+      <button type="button" class="btn btn-accent" onclick="openAddModal()">+ Novo Implemento</button>
       <button type="button" class="btn btn-light" onclick="exportBackup()">Exportar Backup (.json)</button>
       <label class="btn btn-light" style="cursor:pointer;">
         Importar Backup
@@ -280,22 +317,10 @@
   <section class="kpis" id="kpiSection"></section>
 
   <section class="toolbar">
-    <input type="text" id="searchInput" placeholder="Buscar por patrimônio, modelo, fabricante, disco ou localização..." oninput="renderTable()" />
-    <select id="catFilter" onchange="renderTable()">
-      <option value="">Todas as Categorias</option>
-      <option value="Niveladora">Niveladora / Destorroadora (12)</option>
-      <option value="Intermediária">Intermediária (6)</option>
-      <option value="Pesada">Pesada (7)</option>
-      <option value="Super Pesada">Super Pesada (2)</option>
-    </select>
-    <select id="brandFilter" onchange="renderTable()">
-      <option value="">Todos os Fabricantes</option>
-      <option value="Civemasa">Civemasa</option>
-      <option value="Piccin">Piccin</option>
-      <option value="Santa Izabel">Santa Izabel</option>
-      <option value="A confirmar">A confirmar</option>
-    </select>
-    <div id="countLabel" style="font-size:0.85rem;font-weight:700;color:var(--primary);white-space:nowrap;">27 itens</div>
+    <input type="text" id="searchInput" placeholder="Buscar por patrimônio, modelo, fabricante, dimensão ou localização..." oninput="renderTable()" />
+    <select id="catFilter" onchange="renderTable()"></select>
+    <select id="brandFilter" onchange="renderTable()"></select>
+    <div id="countLabel" style="font-size:0.85rem;font-weight:700;color:var(--primary);white-space:nowrap;">44 itens</div>
   </section>
 
   <div class="table-wrap">
@@ -307,7 +332,7 @@
           <th>Categoria</th>
           <th>Descrição / Modelo</th>
           <th>Fabricante</th>
-          <th>Discos</th>
+          <th>Discos / Hastes / Dim.</th>
           <th>Tratorização Est.</th>
           <th>Catálogo</th>
           <th>Localização</th>
@@ -318,22 +343,24 @@
   </div>
 
   <footer>
-    <span>💡 Use <strong>Câmera</strong> ou <strong>Galeria</strong> para registrar fotos e preencha <strong>Localização</strong> (endereço/talhão, GPS ou mapa) na última coluna.</span>
-    <span>Total: 27 patrimônios</span>
+    <span>💡 Use <strong>Câmera</strong> ou <strong>Galeria</strong> para registrar fotos, preencha <strong>Localização</strong> na última coluna ou clique em <strong>+ Novo Implemento</strong> no topo.</span>
+    <span id="footerTotal">Total: 44 patrimônios</span>
   </footer>
 </div>
 
+<!-- Modal Foto -->
 <div class="modal" id="imgModal" onclick="if(event.target===this) closeModal()">
   <div class="modal-box">
     <div class="modal-head">
       <strong id="modalTitle">Visualização do Equipamento</strong>
       <button type="button" class="close-btn" onclick="closeModal()">&times;</button>
     </div>
-    <img id="modalImg" src="" alt="Foto da Grade" />
+    <img id="modalImg" src="" alt="Foto do Implemento" />
     <p id="modalCaption" style="font-size:0.82rem;color:var(--muted);margin-top:10px;"></p>
   </div>
 </div>
 
+<!-- Modal Localização -->
 <div class="modal" id="locModal" onclick="if(event.target===this) closeLocModal()">
   <div class="modal-box">
     <div class="modal-head">
@@ -365,21 +392,100 @@
   </div>
 </div>
 
+<!-- Modal Novo / Editar Implemento -->
+<div class="modal" id="addModal" onclick="if(event.target===this) closeAddModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="addModalTitle">Cadastrar Novo Implemento</strong>
+      <button type="button" class="close-btn" onclick="closeAddModal()">&times;</button>
+    </div>
+
+    <form id="addForm" onsubmit="saveNewItem(event)">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="newPat">Patrimônio *</label>
+          <input type="text" id="newPat" required placeholder="Ex: 65900" />
+        </div>
+        <div class="form-group">
+          <label for="newCat">Categoria *</label>
+          <select id="newCat" required>
+            <option value="Niveladora">Niveladora / Destorroadora</option>
+            <option value="Intermediária">Intermediária</option>
+            <option value="Pesada">Pesada</option>
+            <option value="Super Pesada">Super Pesada</option>
+            <option value="Subsolador">Subsolador</option>
+            <option value="Arado">Arado</option>
+            <option value="Terraceador">Terraceador</option>
+            <option value="Rolo Faca">Rolo Faca</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label for="newDesc">Descrição / Modelo *</label>
+          <input type="text" id="newDesc" required placeholder="Ex: Terraceador Arrasto 20 Discos / Subsolador 7 Hastes..." />
+        </div>
+        <div class="form-group">
+          <label for="newFab">Fabricante *</label>
+          <input type="text" id="newFab" required placeholder="Ex: Ikeda, Civemasa, Piccin, Próprio..." />
+        </div>
+        <div class="form-group">
+          <label for="newDiscos">Discos / Hastes / Dimensão</label>
+          <input type="text" id="newDiscos" placeholder="Ex: 20×26&quot;, 7 hastes 60cm, 4 bacias..." />
+        </div>
+        <div class="form-group">
+          <label for="newPot">Tratorização Estimada</label>
+          <input type="text" id="newPot" placeholder="Ex: 140–170 cv" />
+        </div>
+        <div class="form-group">
+          <label for="newUrl">Link do Catálogo (opcional)</label>
+          <input type="text" id="newUrl" placeholder="https://..." />
+        </div>
+      </div>
+
+      <div class="modal-actions" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-outline" onclick="closeAddModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar Implemento</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
   import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-  function makeSvgThumb(label, color, sub) {
+  function makeSvgThumb(label, color, sub, iconType = "discs") {
+    let graphic = `
+      <line x1="45" y1="125" x2="275" y2="125"/>
+      <circle cx="75" cy="130" r="24"/><circle cx="115" cy="130" r="24"/>
+      <circle cx="155" cy="130" r="24"/><circle cx="195" cy="130" r="24"/>
+      <circle cx="235" cy="130" r="24"/>
+      <path d="M90 105 L160 85 L245 105"/>
+    `;
+    if (iconType === "shanks") {
+      graphic = `
+        <line x1="45" y1="90" x2="275" y2="90"/>
+        <path d="M75 90 L75 130 L62 148 M118 90 L118 130 L105 148 M160 90 L160 130 L147 148 M202 90 L202 130 L189 148 M245 90 L245 130 L232 148"/>
+      `;
+    } else if (iconType === "plow") {
+      graphic = `
+        <line x1="50" y1="88" x2="270" y2="112"/>
+        <path d="M85 92 C85 125, 65 138, 52 142 M135 98 C135 131, 115 144, 102 148 M185 103 C185 136, 165 149, 152 153 M235 108 C235 141, 215 154, 202 158"/>
+      `;
+    } else if (iconType === "roller") {
+      graphic = `
+        <rect x="65" y="95" width="190" height="52" rx="26"/>
+        <line x1="95" y1="95" x2="95" y2="147"/><line x1="128" y1="95" x2="128" y2="147"/>
+        <line x1="160" y1="95" x2="160" y2="147"/><line x1="192" y1="95" x2="192" y2="147"/>
+        <line x1="225" y1="95" x2="225" y2="147"/>
+      `;
+    }
+
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="210" viewBox="0 0 320 210">
       <rect width="320" height="210" fill="${color}" rx="12"/>
       <g stroke="#ffffff" stroke-width="4" fill="none" opacity="0.88">
-        <line x1="45" y1="125" x2="275" y2="125"/>
-        <circle cx="75" cy="130" r="24"/><circle cx="115" cy="130" r="24"/>
-        <circle cx="155" cy="130" r="24"/><circle cx="195" cy="130" r="24"/>
-        <circle cx="235" cy="130" r="24"/>
-        <path d="M90 105 L160 85 L245 105"/>
+        ${graphic}
       </g>
       <text x="160" y="42" fill="#ffffff" font-family="sans-serif" font-size="16" font-weight="bold" text-anchor="middle">${label}</text>
       <text x="160" y="182" fill="#ffffff" font-family="sans-serif" font-size="13" opacity="0.9" text-anchor="middle">${sub}</text>
@@ -388,13 +494,18 @@
   }
 
   const defaultThumbs = {
-    "Niveladora": makeSvgThumb("NIVELADORA / DESTORROADORA", "#2d6a4f", "Exemplo ilustrativo • Discos 22\""),
-    "Intermediária": makeSvgThumb("ARADORA INTERMEDIÁRIA", "#b45309", "Exemplo ilustrativo • Discos 28\""),
-    "Pesada": makeSvgThumb("ARADORA PESADA", "#991b1b", "Exemplo ilustrativo • Discos 32\"–34\""),
-    "Super Pesada": makeSvgThumb("SUPER PESADA 44\"", "#581c87", "Exemplo ilustrativo • Discos 44\"")
+    "Niveladora": makeSvgThumb("NIVELADORA / DESTORROADORA", "#2d6a4f", "Exemplo ilustrativo • Discos 22\"", "discs"),
+    "Intermediária": makeSvgThumb("ARADORA INTERMEDIÁRIA", "#b45309", "Exemplo ilustrativo • Discos 28\"", "discs"),
+    "Pesada": makeSvgThumb("ARADORA PESADA", "#991b1b", "Exemplo ilustrativo • Discos 32\"–34\"", "discs"),
+    "Super Pesada": makeSvgThumb("SUPER PESADA 44\"", "#581c87", "Exemplo ilustrativo • Discos 44\"", "discs"),
+    "Subsolador": makeSvgThumb("SUBSOLADOR 60 CM", "#1e40af", "Exemplo ilustrativo • Hastes 60 cm", "shanks"),
+    "Arado": makeSvgThumb("ARADO IKEDA", "#9a3412", "Exemplo ilustrativo • 4 / 6 Bacias", "plow"),
+    "Terraceador": makeSvgThumb("TERRACEADOR", "#075985", "Exemplo ilustrativo • Construção de Terraços", "discs"),
+    "Rolo Faca": makeSvgThumb("ROLO FACA", "#3f6212", "Exemplo ilustrativo • Manejo de Cobertura", "roller")
   };
 
-  const inventory = [
+  const baseInventory = [
+    // Niveladoras / Destorroadoras
     { pat: "55490", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
     { pat: "53882", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
     { pat: "59180", desc: "Niveladora GANFPR", discos: "52×22\"", fab: "Piccin", cat: "Niveladora", pot: "120–130 cv", url: "https://piccin.com.br/equipamento/11/ganfp-r-grade-niveladora-flutuante-com-pneu" },
@@ -407,12 +518,16 @@
     { pat: "63220", desc: "Destorroadora GNCF", discos: "52×22\"", fab: "Civemasa", cat: "Niveladora", pot: "140–160 cv", url: "https://civemasa.com.br/produto/detalhe/grade-destorroadora-com-pneus-controle-remoto/pt-BR" },
     { pat: "63221", desc: "Destorroadora GNCF", discos: "52×22\"", fab: "Civemasa", cat: "Niveladora", pot: "140–160 cv", url: "https://civemasa.com.br/produto/detalhe/grade-destorroadora-com-pneus-controle-remoto/pt-BR" },
     { pat: "64122", desc: "Destorroadora GDFH", discos: "56×22\"", fab: "Civemasa", cat: "Niveladora", pot: "160–180 cv", url: "https://civemasa.com.br/produto/detalhe/grade-destorroadora-flutuante-hidraulica/pt-BR" },
+
+    // Intermediárias
     { pat: "25168", desc: "Intermediária GVCF", discos: "28×28\"", fab: "Civemasa", cat: "Intermediária", pot: "120–140 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
     { pat: "29517", desc: "Intermediária GVCF", discos: "26×28\"", fab: "Civemasa", cat: "Intermediária", pot: "110–130 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
     { pat: "65603", desc: "Intermediária", discos: "40×28\"", fab: "A confirmar", cat: "Intermediária", pot: "180–210 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
     { pat: "43002", desc: "Intermediária GHISI", discos: "44×28\"", fab: "Santa Izabel", cat: "Intermediária", pot: "200–220 cv", url: "https://www.santaizabel.ind.br/home/grades" },
     { pat: "531124", desc: "Intermediária", discos: "44×28\"", fab: "Santa Izabel", cat: "Intermediária", pot: "200–220 cv", url: "https://www.santaizabel.ind.br/home/grades" },
     { pat: "531125", desc: "Intermediária", discos: "44×28\"", fab: "Santa Izabel", cat: "Intermediária", pot: "200–220 cv", url: "https://www.santaizabel.ind.br/home/grades" },
+
+    // Pesadas
     { pat: "29532", desc: "Pesada GVMF", discos: "16×32\"", fab: "Civemasa", cat: "Pesada", pot: "180–210 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GVMF_rev02_0822.pdf" },
     { pat: "63218", desc: "Pesada GVMF", discos: "20×34\"", fab: "Civemasa", cat: "Pesada", pot: "230–250 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GVMF_rev02_0822.pdf" },
     { pat: "63219", desc: "Pesada GVMF", discos: "20×34\"", fab: "Civemasa", cat: "Pesada", pot: "230–250 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GVMF_rev02_0822.pdf" },
@@ -420,22 +535,53 @@
     { pat: "63216", desc: "Pesada GPCR", discos: "30×32\"", fab: "Civemasa", cat: "Pesada", pot: "310–340 cv", url: "https://civemasa.com.br/uploads/produtos/folheto/GPCR_rev01_0922.pdf" },
     { pat: "29510", desc: "Pesada de Arrasto", discos: "30×32\"", fab: "A confirmar", cat: "Pesada", pot: "300–340 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
     { pat: "65563", desc: "Pesada Santa Izabel", discos: "22×34\"", fab: "Santa Izabel", cat: "Pesada", pot: "240–270 cv", url: "https://www.santaizabel.ind.br/home/grades" },
+
+    // Super Pesadas
     { pat: "530947.6", desc: "Super Pesada", discos: "12×44\"", fab: "Civemasa", cat: "Super Pesada", pot: "250–320 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
-    { pat: "530949.2", desc: "Super Pesada", discos: "12×44\"", fab: "Civemasa", cat: "Super Pesada", pot: "250–320 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" }
+    { pat: "530949.2", desc: "Super Pesada", discos: "12×44\"", fab: "Civemasa", cat: "Super Pesada", pot: "250–320 cv", url: "https://civemasa.com.br/produtos/por-tipo/lista?par=25" },
+
+    // Subsoladores (Fabricação Própria - Hastes 60 cm)
+    { pat: "58368", desc: "Subsolador 9 Hastes (60 cm)", discos: "9 hastes • 60 cm", fab: "Próprio", cat: "Subsolador", pot: "270–320 cv", url: "" },
+    { pat: "58391", desc: "Subsolador 9 Hastes (60 cm)", discos: "9 hastes • 60 cm", fab: "Próprio", cat: "Subsolador", pot: "270–320 cv", url: "" },
+    { pat: "59181", desc: "Subsolador 9 Hastes (60 cm)", discos: "9 hastes • 60 cm", fab: "Próprio", cat: "Subsolador", pot: "270–320 cv", url: "" },
+    { pat: "42994", desc: "Subsolador 5 Hastes (60 cm)", discos: "5 hastes • 60 cm", fab: "Próprio", cat: "Subsolador", pot: "150–180 cv", url: "" },
+    { pat: "65528", desc: "Subsolador 5 Hastes (60 cm)", discos: "5 hastes • 60 cm", fab: "Próprio", cat: "Subsolador", pot: "150–180 cv", url: "" },
+    { pat: "58013", desc: "Subsolador 5 Hastes (60 cm)", discos: "5 hastes • 60 cm", fab: "Próprio", cat: "Subsolador", pot: "150–180 cv", url: "" },
+
+    // Terraceadores (Modelo a confirmar)
+    { pat: "29526", desc: "Terraceador Pequeno (Modelo a confirmar)", discos: "Pequeno", fab: "A confirmar", cat: "Terraceador", pot: "100–130 cv (est.)", url: "" },
+    { pat: "54737", desc: "Terraceador Grande (Modelo a confirmar)", discos: "Grande", fab: "A confirmar", cat: "Terraceador", pot: "150–190 cv (est.)", url: "" },
+
+    // Arados Ikeda
+    { pat: "63158", desc: "Arado Ikeda 4 Bacias", discos: "4 bacias", fab: "Ikeda", cat: "Arado", pot: "120–160 cv", url: "https://ikedaimplementos.com.br/produto/473" },
+    { pat: "63159", desc: "Arado Ikeda 4 Bacias", discos: "4 bacias", fab: "Ikeda", cat: "Arado", pot: "120–160 cv", url: "https://ikedaimplementos.com.br/produto/473" },
+    { pat: "63160", desc: "Arado Ikeda 4 Bacias", discos: "4 bacias", fab: "Ikeda", cat: "Arado", pot: "120–160 cv", url: "https://ikedaimplementos.com.br/produto/473" },
+    { pat: "63161", desc: "Arado Ikeda 4 Bacias", discos: "4 bacias", fab: "Ikeda", cat: "Arado", pot: "120–160 cv", url: "https://ikedaimplementos.com.br/produto/473" },
+    { pat: "63162", desc: "Arado Ikeda 6 Bacias", discos: "6 bacias", fab: "Ikeda", cat: "Arado", pot: "220–270 cv", url: "https://ikedaimplementos.com.br/produto/473" },
+    { pat: "64157", desc: "Arado Ikeda 4 Bacias", discos: "4 bacias", fab: "Ikeda", cat: "Arado", pot: "120–160 cv", url: "https://ikedaimplementos.com.br/produto/473" },
+    { pat: "64156", desc: "Arado Ikeda 4 Bacias", discos: "4 bacias", fab: "Ikeda", cat: "Arado", pot: "120–160 cv", url: "https://ikedaimplementos.com.br/produto/473" },
+
+    // Rolo Faca
+    { pat: "58052-0", desc: "Rolo Faca Laranja", discos: "Laranja", fab: "A confirmar", cat: "Rolo Faca", pot: "90–130 cv (est.)", url: "" },
+    { pat: "58052", desc: "Rolo Faca Verde", discos: "Verde", fab: "A confirmar", cat: "Rolo Faca", pot: "90–130 cv (est.)", url: "" }
   ];
 
   const STORAGE_KEY = "grades_fotos_v1";
   const LOC_STORAGE_KEY = "grades_local_v1";
+  const CUSTOM_ITEMS_KEY = "implementos_custom_v1";
 
   let savedPhotos = {};
   let savedLocations = {};
+  let customItems = {};
 
   try {
     savedPhotos = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     savedLocations = JSON.parse(localStorage.getItem(LOC_STORAGE_KEY) || "{}");
+    customItems = JSON.parse(localStorage.getItem(CUSTOM_ITEMS_KEY) || "{}");
   } catch (e) {
     savedPhotos = {};
     savedLocations = {};
+    customItems = {};
   }
 
   let toastTimer = null;
@@ -445,11 +591,23 @@
   let activeAppId = "inventario-grades-agricolas";
   let unsubLocs = null;
   let unsubPhotos = null;
+  let unsubItems = null;
 
   let currentModalPat = null;
   let mapInstance = null;
   let mapMarker = null;
   let baseLayers = null;
+
+  function getAllInventory() {
+    const map = new Map();
+    baseInventory.forEach(item => map.set(String(item.pat), { ...item, isCustomItem: false }));
+    Object.values(customItems).forEach(item => {
+      if (item && item.pat) {
+        map.set(String(item.pat), { ...item, isCustomItem: true });
+      }
+    });
+    return Array.from(map.values());
+  }
 
   function showToast(msg) {
     const el = document.getElementById("toastBox");
@@ -470,7 +628,11 @@
     if (cat === "Niveladora") return "b-niv";
     if (cat === "Intermediária") return "b-int";
     if (cat === "Pesada") return "b-pes";
-    return "b-sup";
+    if (cat === "Super Pesada") return "b-sup";
+    if (cat === "Subsolador") return "b-sub";
+    if (cat === "Arado") return "b-ara";
+    if (cat === "Terraceador") return "b-ter";
+    return "b-rol";
   }
 
   function escapeAttr(str) {
@@ -496,19 +658,53 @@
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v)}`;
   }
 
-  function renderKPIs() {
+  function updateFilterOptions(allItems) {
+    const catSelect = document.getElementById("catFilter");
+    const brandSelect = document.getElementById("brandFilter");
+    if (!catSelect || !brandSelect) return;
+
+    const prevCat = catSelect.value;
+    const prevBrand = brandSelect.value;
+
+    const catCounts = {};
+    const brandsSet = new Set();
+    allItems.forEach(i => {
+      catCounts[i.cat] = (catCounts[i.cat] || 0) + 1;
+      if (i.fab) brandsSet.add(i.fab);
+    });
+
+    const catOrder = ["Niveladora", "Intermediária", "Pesada", "Super Pesada", "Subsolador", "Arado", "Terraceador", "Rolo Faca"];
+    const allCats = Array.from(new Set([...catOrder, ...Object.keys(catCounts)])).filter(c => catCounts[c]);
+
+    catSelect.innerHTML = `<option value="">Todas as Categorias (${allItems.length})</option>` +
+      allCats.map(c => `<option value="${escapeAttr(c)}">${escapeAttr(c)} (${catCounts[c]})</option>`).join("");
+    catSelect.value = prevCat;
+
+    const sortedBrands = Array.from(brandsSet).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    brandSelect.innerHTML = `<option value="">Todos os Fabricantes</option>` +
+      sortedBrands.map(b => `<option value="${escapeAttr(b)}">${escapeAttr(b)}</option>`).join("");
+    brandSelect.value = prevBrand;
+  }
+
+  function renderKPIs(allItems) {
     const kpiEl = document.getElementById("kpiSection");
     if (!kpiEl) return;
-    const counts = { "Niveladora": 0, "Intermediária": 0, "Pesada": 0, "Super Pesada": 0 };
-    inventory.forEach(i => {
-      if (counts[i.cat] !== undefined) counts[i.cat]++;
+    const counts = {};
+    allItems.forEach(i => {
+      counts[i.cat] = (counts[i.cat] || 0) + 1;
     });
+
     const kpiData = [
-      { title: "Niveladoras / Destorr.", val: counts["Niveladora"], sub: "Discos 22\" • Tratores 120–180 cv" },
-      { title: "Aradoras Intermediárias", val: counts["Intermediária"], sub: "Discos 28\" • Tratores 110–220 cv" },
-      { title: "Aradoras Pesadas", val: counts["Pesada"], sub: "Discos 32\"–34\" • Tratores 180–340 cv" },
-      { title: "Super Pesadas (44\")", val: counts["Super Pesada"], sub: "Civemasa 12×44\" • 250–320+ cv" }
+      { title: "Niveladoras / Destorr.", val: counts["Niveladora"] || 0, sub: "Discos 22\" • 120–180 cv" },
+      { title: "Aradoras Intermediárias", val: counts["Intermediária"] || 0, sub: "Discos 28\" • 110–220 cv" },
+      { title: "Aradoras Pesadas", val: counts["Pesada"] || 0, sub: "Discos 32\"–34\" • 180–340 cv" },
+      { title: "Super Pesadas (44\")", val: counts["Super Pesada"] || 0, sub: "Civemasa 12×44\" • 250–320 cv" },
+      { title: "Subsoladores (60 cm)", val: counts["Subsolador"] || 0, sub: "5 hastes (150–180 cv) • 9 hastes (270–320 cv)" },
+      { title: "Arados Ikeda", val: counts["Arado"] || 0, sub: "4 bacias (120–160 cv) • 6 bacias (220–270 cv)" },
+      { title: "Terraceadores", val: counts["Terraceador"] || 0, sub: "Pequeno / Grande • Modelo a confirmar" },
+      { title: "Rolo Faca", val: counts["Rolo Faca"] || 0, sub: "Laranja / Verde • 90–130 cv (est.)" }
     ];
+
     kpiEl.innerHTML = kpiData.map(k => `
       <div class="kpi-card">
         <div class="kpi-title">${k.title}</div>
@@ -518,62 +714,78 @@
     `).join("");
   }
 
+  function renderAll() {
+    const allItems = getAllInventory();
+    updateFilterOptions(allItems);
+    renderKPIs(allItems);
+    renderTable();
+  }
+
   function renderTable() {
     const bodyEl = document.getElementById("tableBody");
     if (!bodyEl) return;
+    const allItems = getAllInventory();
     const q = (document.getElementById("searchInput")?.value || "").toLowerCase().trim();
     const catF = document.getElementById("catFilter")?.value || "";
     const brandF = document.getElementById("brandFilter")?.value || "";
 
-    const filtered = inventory.filter(item => {
+    const filtered = allItems.filter(item => {
       const locVal = savedLocations[item.pat] || "";
-      const matchQ = !q || [item.pat, item.desc, item.fab, item.discos, item.cat, locVal].some(v => String(v).toLowerCase().includes(q));
+      const matchQ = !q || [item.pat, item.desc, item.fab, item.discos, item.cat, item.pot, locVal].some(v => String(v || "").toLowerCase().includes(q));
       const matchCat = !catF || item.cat === catF;
       const matchBrand = !brandF || item.fab === brandF;
       return matchQ && matchCat && matchBrand;
     });
 
     const countEl = document.getElementById("countLabel");
-    if (countEl) countEl.textContent = `${filtered.length} de ${inventory.length} itens`;
+    if (countEl) countEl.textContent = `${filtered.length} de ${allItems.length} itens`;
+
+    const footerEl = document.getElementById("footerTotal");
+    if (footerEl) footerEl.textContent = `Total: ${allItems.length} patrimônios`;
 
     bodyEl.innerHTML = filtered.map(item => {
       const customImg = savedPhotos[item.pat];
-      const imgSrc = customImg || defaultThumbs[item.cat];
-      const isCustom = Boolean(customImg);
+      const imgSrc = customImg || defaultThumbs[item.cat] || defaultThumbs["Niveladora"];
+      const isCustomImg = Boolean(customImg);
       const locVal = savedLocations[item.pat] || "";
       const mapsLink = getMapsUrl(locVal);
+      const hasUrl = Boolean(item.url && item.url.trim());
 
       return `
         <tr>
-          <td class="pat-code">${item.pat}</td>
+          <td class="pat-code">
+            <div>${escapeAttr(item.pat)}</div>
+            ${item.isCustomItem ? `<span class="pat-tag">Adicionado</span>` : ""}
+          </td>
           <td>
             <div class="photo-cell">
-              <img class="thumb" src="${imgSrc}" alt="${item.pat}" onclick="openModal('${item.pat}')" title="Clique para ampliar" />
+              <img class="thumb" src="${imgSrc}" alt="${escapeAttr(item.pat)}" onclick="openModal('${escapeAttr(item.pat)}')" title="Clique para ampliar" />
               <div class="photo-actions">
-                <label class="btn-mini ${isCustom ? 'has-custom' : ''}">
+                <label class="btn-mini ${isCustomImg ? 'has-custom' : ''}">
                   📷 Câmera
-                  <input type="file" accept="image/*" capture="environment" style="display:none" onchange="uploadPhoto(event, '${item.pat}')" />
+                  <input type="file" accept="image/*" capture="environment" style="display:none" onchange="uploadPhoto(event, '${escapeAttr(item.pat)}')" />
                 </label>
-                <label class="btn-mini ${isCustom ? 'has-custom' : ''}">
+                <label class="btn-mini ${isCustomImg ? 'has-custom' : ''}">
                   🖼️ Galeria
-                  <input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(event, '${item.pat}')" />
+                  <input type="file" accept="image/*" style="display:none" onchange="uploadPhoto(event, '${escapeAttr(item.pat)}')" />
                 </label>
-                ${isCustom ? `<button type="button" class="btn-mini" onclick="removePhoto('${item.pat}')">Remover</button>` : ''}
+                ${isCustomImg ? `<button type="button" class="btn-mini" onclick="removePhoto('${escapeAttr(item.pat)}')">Remover Foto</button>` : ''}
+                ${item.isCustomItem ? `<button type="button" class="btn-mini danger" onclick="deleteCustomItem('${escapeAttr(item.pat)}')">Excluir Item</button>` : ''}
               </div>
             </div>
           </td>
-          <td><span class="badge ${badgeClass(item.cat)}">${item.cat}</span></td>
-          <td><strong>${item.desc}</strong></td>
-          <td>${item.fab}</td>
-          <td><strong>${item.discos}</strong></td>
-          <td>${item.pot}</td>
-          <td><a class="cat-link" href="${item.url}" target="_blank" rel="noopener">Abrir Catálogo ↗</a></td>
+          <td><span class="badge ${badgeClass(item.cat)}">${escapeAttr(item.cat)}</span></td>
+          <td><strong>${escapeAttr(item.desc)}</strong></td>
+          <td>${escapeAttr(item.fab)}</td>
+          <td><strong>${escapeAttr(item.discos || "—")}</strong></td>
+          <td>${escapeAttr(item.pot || "—")}</td>
+          <td>${hasUrl ? `<a class="cat-link" href="${escapeAttr(item.url)}" target="_blank" rel="noopener">Abrir Catálogo ↗</a>` : `<span style="color:var(--muted);font-size:0.8rem;">—</span>`}</td>
           <td>
             <div class="loc-box">
-              <input type="text" class="loc-input" value="${escapeAttr(locVal)}" placeholder="Endereço, talhão ou GPS..." onchange="saveLocation('${item.pat}', this.value)" />
+              <input type="text" class="loc-input" value="${escapeAttr(locVal)}" placeholder="Endereço, talhão ou GPS..." onchange="saveLocation('${escapeAttr(item.pat)}', this.value)" />
               <div class="loc-row">
-                <button type="button" class="btn-mini" onclick="captureGPS('${item.pat}')" title="Usar GPS do celular">📍 GPS</button>
-                <button type="button" class="btn-mini" onclick="openLocModal('${item.pat}')" title="Indicar no mapa">🗺️ Indicar</button>
+                <button type="button" class="btn-mini" onclick="captureGPS('${escapeAttr(item.pat)}')" title="Usar GPS do celular">📍 GPS</button>
+                <button type="button" class="btn-mini" onclick="openLocModal('${escapeAttr(item.pat)}')" title="Indicar no mapa">🗺️ Indicar</button>
                 ${mapsLink ? `<a class="btn-mini" href="${mapsLink}" target="_blank" rel="noopener">Mapa ↗</a>` : ''}
               </div>
             </div>
@@ -581,6 +793,70 @@
         </tr>
       `;
     }).join("");
+  }
+
+  function openAddModal() {
+    document.getElementById("addForm").reset();
+    document.getElementById("addModal").classList.add("open");
+    setTimeout(() => document.getElementById("newPat")?.focus(), 50);
+  }
+
+  function closeAddModal() {
+    document.getElementById("addModal").classList.remove("open");
+  }
+
+  async function saveNewItem(event) {
+    event.preventDefault();
+    const pat = (document.getElementById("newPat").value || "").trim();
+    const cat = document.getElementById("newCat").value;
+    const desc = (document.getElementById("newDesc").value || "").trim();
+    const fab = (document.getElementById("newFab").value || "").trim();
+    const discos = (document.getElementById("newDiscos").value || "").trim() || "—";
+    const pot = (document.getElementById("newPot").value || "").trim() || "A confirmar";
+    const url = (document.getElementById("newUrl").value || "").trim();
+
+    if (!pat || !desc || !fab) return;
+
+    const newItem = { pat, cat, desc, fab, discos, pot, url, updatedAt: Date.now() };
+    customItems[pat] = newItem;
+
+    try {
+      localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
+    } catch (e) {}
+
+    closeAddModal();
+    renderAll();
+
+    if (db && currentUser) {
+      try {
+        const ref = doc(db, "artifacts", activeAppId, "public", "data", "items", String(pat));
+        await setDoc(ref, { ...newItem, uid: currentUser.uid });
+        showToast(`Implemento ${pat} salvo e sincronizado.`);
+      } catch (err) {
+        console.error("Erro ao salvar implemento na nuvem:", err);
+        showToast("Salvo localmente; erro na nuvem (" + (err?.code || "Firestore") + ").");
+      }
+    } else {
+      showToast(`Implemento ${pat} adicionado.`);
+    }
+  }
+
+  async function deleteCustomItem(pat) {
+    if (!confirm(`Deseja excluir o implemento patrimônio ${pat}?`)) return;
+    delete customItems[pat];
+    try {
+      localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
+    } catch (e) {}
+    renderAll();
+    if (db && currentUser) {
+      try {
+        const ref = doc(db, "artifacts", activeAppId, "public", "data", "items", String(pat));
+        await deleteDoc(ref);
+      } catch (err) {
+        console.error("Erro ao excluir item na nuvem:", err);
+      }
+    }
+    showToast(`Implemento ${pat} removido.`);
   }
 
   async function persistLocationToCloud(pat, value) {
@@ -597,7 +873,7 @@
       }
     } catch (err) {
       console.error("Erro ao salvar localização na nuvem:", err);
-      showToast("Salvo localmente; falha ao enviar para a nuvem.");
+      showToast("Erro na nuvem (" + (err?.code || "Firestore") + "): verifique as Regras do Firestore.");
     }
   }
 
@@ -617,7 +893,7 @@
       }
     } catch (err) {
       console.error("Erro ao salvar foto na nuvem:", err);
-      showToast("Foto salva localmente; falha ao sincronizar na nuvem.");
+      showToast("Erro na nuvem (" + (err?.code || "Firestore") + "): verifique as Regras do Firestore.");
     }
   }
 
@@ -653,7 +929,7 @@
 
   function openLocModal(pat) {
     currentModalPat = pat;
-    const item = inventory.find(i => i.pat === pat);
+    const item = getAllInventory().find(i => i.pat === pat);
     const currentVal = savedLocations[pat] || "";
     const coords = parseCoordsText(currentVal);
 
@@ -800,13 +1076,13 @@
       const img = new Image();
       img.onload = async function() {
         const canvas = document.createElement("canvas");
-        const maxW = 800;
+        const maxW = 640;
         const scale = Math.min(1, maxW / (img.width || maxW));
         canvas.width = Math.max(1, Math.round((img.width || maxW) * scale));
-        canvas.height = Math.max(1, Math.round((img.height || 500) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || 480) * scale));
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
         savedPhotos[pat] = dataUrl;
         renderTable();
         await persistPhotoToCloud(pat, dataUrl);
@@ -825,12 +1101,12 @@
   }
 
   function openModal(pat) {
-    const item = inventory.find(i => i.pat === pat);
+    const item = getAllInventory().find(i => i.pat === pat);
     if (!item) return;
-    const imgSrc = savedPhotos[pat] || defaultThumbs[item.cat];
+    const imgSrc = savedPhotos[pat] || defaultThumbs[item.cat] || defaultThumbs["Niveladora"];
     document.getElementById("modalTitle").textContent = `Patrimônio ${item.pat} — ${item.desc}`;
     document.getElementById("modalImg").src = imgSrc;
-    document.getElementById("modalCaption").textContent = `${item.fab} | Discos: ${item.discos} | Potência estimada: ${item.pot} ${savedPhotos[pat] ? '(Foto registrada)' : '(Ilustração padrão da categoria)'}`;
+    document.getElementById("modalCaption").textContent = `${item.fab} | Dimensão: ${item.discos} | Potência estimada: ${item.pot} ${savedPhotos[pat] ? '(Foto registrada)' : '(Ilustração padrão da categoria)'}`;
     document.getElementById("imgModal").classList.add("open");
   }
 
@@ -839,11 +1115,11 @@
   }
 
   function exportBackup() {
-    const payload = { photos: savedPhotos, locations: savedLocations };
+    const payload = { photos: savedPhotos, locations: savedLocations, customItems };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "backup_grades_fotos_localizacoes.json";
+    a.download = "backup_implementos_fotos_localizacoes.json";
     a.click();
     showToast("Backup exportado.");
   }
@@ -856,17 +1132,19 @@
     reader.onload = async function(e) {
       try {
         const data = JSON.parse(e.target.result);
-        if (data && (data.photos || data.locations)) {
+        if (data && (data.photos || data.locations || data.customItems)) {
           savedPhotos = { ...savedPhotos, ...(data.photos || {}) };
           savedLocations = { ...savedLocations, ...(data.locations || {}) };
+          customItems = { ...customItems, ...(data.customItems || {}) };
         } else if (data && typeof data === "object") {
           savedPhotos = { ...savedPhotos, ...data };
         }
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPhotos));
           localStorage.setItem(LOC_STORAGE_KEY, JSON.stringify(savedLocations));
+          localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems));
         } catch (err) {}
-        renderTable();
+        renderAll();
         showToast("Backup importado.");
       } catch (err) {
         showToast("Arquivo JSON inválido.");
@@ -876,6 +1154,10 @@
   }
 
   window.renderTable = renderTable;
+  window.openAddModal = openAddModal;
+  window.closeAddModal = closeAddModal;
+  window.saveNewItem = saveNewItem;
+  window.deleteCustomItem = deleteCustomItem;
   window.saveLocation = saveLocation;
   window.captureGPS = captureGPS;
   window.openLocModal = openLocModal;
@@ -927,6 +1209,7 @@
       const locsCol = collection(db, "artifacts", activeAppId, "public", "data", "locations");
       if (unsubLocs) unsubLocs();
       unsubLocs = onSnapshot(locsCol, snapshot => {
+        if (snapshot.empty && Object.keys(savedLocations).length > 0 && snapshot.metadata.fromCache) return;
         const nextLocs = {};
         snapshot.forEach(d => {
           const val = d.data()?.value;
@@ -943,6 +1226,7 @@
       const photosCol = collection(db, "artifacts", activeAppId, "public", "data", "photos");
       if (unsubPhotos) unsubPhotos();
       unsubPhotos = onSnapshot(photosCol, snapshot => {
+        if (snapshot.empty && Object.keys(savedPhotos).length > 0 && snapshot.metadata.fromCache) return;
         const nextPhotos = {};
         snapshot.forEach(d => {
           const dataUrl = d.data()?.dataUrl;
@@ -954,6 +1238,22 @@
       }, err => {
         console.error("Erro ao escutar fotos:", err);
       });
+
+      const itemsCol = collection(db, "artifacts", activeAppId, "public", "data", "items");
+      if (unsubItems) unsubItems();
+      unsubItems = onSnapshot(itemsCol, snapshot => {
+        if (snapshot.empty && Object.keys(customItems).length > 0 && snapshot.metadata.fromCache) return;
+        const nextItems = {};
+        snapshot.forEach(d => {
+          const data = d.data();
+          if (data && data.pat) nextItems[d.id] = data;
+        });
+        customItems = nextItems;
+        try { localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(customItems)); } catch (e) {}
+        renderAll();
+      }, err => {
+        console.error("Erro ao escutar itens cadastrados:", err);
+      });
     } catch (err) {
       console.error("Falha na sincronização:", err);
       const motivo = err?.code || err?.message || "sem conexão com nuvem";
@@ -963,8 +1263,7 @@
 
   function bootstrapApp() {
     try {
-      renderKPIs();
-      renderTable();
+      renderAll();
       initCloudSync();
     } catch (err) {
       console.error("Erro ao iniciar aplicação:", err);
